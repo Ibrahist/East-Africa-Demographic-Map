@@ -85,9 +85,6 @@ export const Header: React.FC<HeaderProps> = ({
           <span className="font-semibold text-sm text-[#f0f6fc] tracking-tight">
             east-africa / <span className="font-bold text-[#2f81f7]">demographic-map</span>
           </span>
-          <span className="hidden md:inline-flex gh-badge">
-            Harmonized Admin L1–L4
-          </span>
         </div>
       </div>
 
