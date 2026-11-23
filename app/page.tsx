@@ -30,6 +30,7 @@ export default function HomePage() {
   const [scaleMode, setScaleMode] = useState<"shared" | "per-country">("shared");
   const [opacity, setOpacity] = useState<number>(0.75);
   const [baseMapStyle, setBaseMapStyle] = useState<"light" | "dark" | "satellite">("satellite");
+  const [showLabels, setShowLabels] = useState<boolean>(true);
 
   // Ensure Dark Mode is permanently active on mount
   useEffect(() => {
@@ -405,6 +406,14 @@ export default function HomePage() {
   const activeCountryName =
     selectedCountry === "EAF" ? "All East Africa" : COUNTRIES[selectedCountry]?.name || selectedCountry;
 
+  const currentLevelName = useMemo(() => {
+    if (selectedCountry === "EAF") {
+      return "County / Region / District / Province";
+    }
+    const country = COUNTRIES[selectedCountry];
+    return country?.levels[selectedLevel]?.name || `Level ${selectedLevel}`;
+  }, [selectedCountry, selectedLevel]);
+
   return (
     <div className="flex flex-col h-screen w-screen overflow-hidden bg-[#0d1117] text-[#e6edf3]">
       {/* Top Application Bar (GitHub Header) */}
@@ -444,6 +453,8 @@ export default function HomePage() {
           isExportingPNG={isExportingPNG}
           isOpen={isSidebarOpen}
           onToggleOpen={() => setIsSidebarOpen(false)}
+          showLabels={showLabels}
+          onToggleLabels={() => setShowLabels((prev) => !prev)}
         />
 
         {/* Map Viewport Area */}
@@ -474,6 +485,11 @@ export default function HomePage() {
             onHoverFeature={handleHoverFeature}
             hoveredFeatureId={hoveredFeatureId}
             selectedFeatureId={selectedPlaceFeature?.properties?.id}
+            selectedLevel={selectedLevel}
+            levelName={currentLevelName}
+            countryName={activeCountryName}
+            showLabels={showLabels}
+            onToggleLabels={() => setShowLabels((prev) => !prev)}
             mapCenter={
               selectedCountry === "EAF"
                 ? REGION_CONFIG.center

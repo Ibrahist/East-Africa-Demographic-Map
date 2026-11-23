@@ -14,7 +14,10 @@ import {
   Moon,
   Compass,
   FileSpreadsheet,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Eye,
+  EyeOff,
+  Tag
 } from "lucide-react";
 import {
   CountryConfig,
@@ -46,6 +49,8 @@ interface SidebarProps {
   isExportingPNG: boolean;
   isOpen: boolean;
   onToggleOpen: () => void;
+  showLabels?: boolean;
+  onToggleLabels?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -70,6 +75,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isExportingPNG,
   isOpen,
   onToggleOpen,
+  showLabels = true,
+  onToggleLabels,
 }) => {
   const currentCountryConfig = COUNTRIES[selectedCountry];
   const isAllEastAfrica = selectedCountry === "EAF";
@@ -378,6 +385,41 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 );
               })}
             </div>
+          </div>
+
+          {/* Place Name Labels Toggle (L1–L4) */}
+          <div>
+            <div className="flex items-center justify-between text-[10px] text-[#656d76] dark:text-[#8b949e] mb-1">
+              <span>Place Name Labels</span>
+              <span className="font-mono text-[9px] text-[#0969da] dark:text-[#2f81f7]">L1–L4</span>
+            </div>
+            <button
+              type="button"
+              onClick={onToggleLabels}
+              className={`w-full py-1.5 px-2.5 rounded-md text-xs font-semibold flex items-center justify-between border transition-all cursor-pointer ${
+                showLabels
+                  ? "bg-[#ddf4ff] dark:bg-[#388bfd1a] border-[#0969da] dark:border-[#2f81f7] text-[#0969da] dark:text-[#2f81f7]"
+                  : "bg-white dark:bg-[#21262d] border-[#d0d7de] dark:border-[#30363d] text-[#656d76] dark:text-[#8b949e] hover:bg-[#f6f8fa] dark:hover:bg-[#30363d]"
+              }`}
+            >
+              <div className="flex items-center gap-1.5">
+                {showLabels ? (
+                  <Eye className="w-3.5 h-3.5 text-[#1a7f37] dark:text-[#3fb950]" />
+                ) : (
+                  <EyeOff className="w-3.5 h-3.5 text-[#656d76] dark:text-[#8b949e]" />
+                )}
+                <span>{showLabels ? "Hide Map Labels" : "Show Map Labels"}</span>
+              </div>
+              <span
+                className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-bold ${
+                  showLabels
+                    ? "bg-[#238636] text-white"
+                    : "bg-[#d0d7de] dark:bg-[#30363d] text-[#656d76] dark:text-[#8b949e]"
+                }`}
+              >
+                {showLabels ? "ON" : "OFF"}
+              </span>
+            </button>
           </div>
         </div>
 

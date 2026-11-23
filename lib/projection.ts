@@ -139,3 +139,75 @@ export function pointToSvg(
   const project = getProjector(bounds, width, height);
   return project(coords[0], coords[1]);
 }
+
+/**
+ * Computes an authentic [lng, lat] centroid for Point, Polygon, and MultiPolygon geometries.
+ * For MultiPolygons, selects the largest polygon part by area to prevent labels on small offshore islands.
+ */
+export function computeGeometryCentroid(geometry: any): [number, number] | null {
+  if (!geometry) return null;
+  const { type, coordinates } = geometry;
+
+  if (type === "Point") {
+    if (!coordinates || coordinates.length < 2) return null;
+    return [coordinates[0], coordinates[1]];
+  }
+
+  const getRingCentroidAndArea = (ring: number[][]): { cx: number; cy: number; area: number } => {
+    let area = 0;
+    let cx = 0;
+    let cy = 0;
+    const n = ring.length;
+    if (n < 3) {
+      if (n === 0) return { cx: 0, cy: 0, area: 0 };
+      const avgX = ring.reduce((sum, p) => sum + p[0], 0) / n;
+      const avgY = ring.reduce((sum, p) => sum + p[1], 0) / n;
+      return { cx: avgX, cy: avgY, area: 0 };
+    }
+
+    for (let i = 0; i < n - 1; i++) {
+      const x0 = ring[i][0];
+      const y0 = ring[i][1];
+      const x1 = ring[i + 1][0];
+      const y1 = ring[i + 1][1];
+      const cross = x0 * y1 - x1 * y0;
+      area += cross;
+      cx += (x0 + x1) * cross;
+      cy += (y0 + y1) * cross;
+    }
+
+    area = area / 2;
+    if (Math.abs(area) < 1e-9) {
+      const avgX = ring.reduce((sum, p) => sum + p[0], 0) / n;
+      const avgY = ring.reduce((sum, p) => sum + p[1], 0) / n;
+      return { cx: avgX, cy: avgY, area: 0 };
+    }
+
+    cx = cx / (6 * area);
+    cy = cy / (6 * area);
+    return { cx, cy, area: Math.abs(area) };
+  };
+
+  if (type === "Polygon") {
+    if (!coordinates || coordinates.length === 0) return null;
+    const res = getRingCentroidAndArea(coordinates[0]);
+    return [res.cx, res.cy];
+  }
+
+  if (type === "MultiPolygon") {
+    if (!coordinates || coordinates.length === 0) return null;
+    let maxArea = -1;
+    let bestCentroid: [number, number] | null = null;
+    for (const poly of coordinates) {
+      if (!poly || poly.length === 0) continue;
+      const res = getRingCentroidAndArea(poly[0]);
+      if (res.area > maxArea) {
+        maxArea = res.area;
+        bestCentroid = [res.cx, res.cy];
+      }
+    }
+    return bestCentroid;
+  }
+
+  return null;
+}

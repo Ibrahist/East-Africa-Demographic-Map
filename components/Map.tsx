@@ -4,8 +4,8 @@
 import React, { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import { FeatureProperties, TooltipState, IndicatorConfig } from "../lib/types";
 import { getColorForValue } from "../lib/colorScales";
-import { computeGeoBounds, geoToSvgPath, pointToSvg } from "../lib/projection";
-import { ZoomIn, ZoomOut, RotateCcw, Map as MapIcon, Key, Info } from "lucide-react";
+import { computeGeoBounds, geoToSvgPath, pointToSvg, computeGeometryCentroid } from "../lib/projection";
+import { ZoomIn, ZoomOut, RotateCcw, Map as MapIcon, Key, Info, Tag, Eye, EyeOff } from "lucide-react";
 
 interface MapProps {
   apiKey: string;
@@ -21,6 +21,11 @@ interface MapProps {
   selectedFeatureId?: string | null;
   mapCenter?: { lat: number; lng: number };
   mapZoom?: number;
+  selectedLevel?: number;
+  levelName?: string;
+  countryName?: string;
+  showLabels?: boolean;
+  onToggleLabels?: () => void;
 }
 
 const LIGHT_MAP_STYLE: google.maps.MapTypeStyle[] = [
@@ -53,6 +58,7 @@ interface SvgPathItem {
   isPoint: boolean;
   pathData: string;
   pointPos: [number, number] | null;
+  centroidPos: [number, number] | null;
 }
 
 export const MapView: React.FC<MapProps> = ({
@@ -69,12 +75,27 @@ export const MapView: React.FC<MapProps> = ({
   selectedFeatureId = null,
   mapCenter = { lat: -0.5, lng: 34.5 },
   mapZoom = 5,
+  selectedLevel = 1,
+  levelName,
+  countryName,
+  showLabels: controlledShowLabels,
+  onToggleLabels,
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<google.maps.Map | null>(null);
   const [mapLoaded, setMapLoaded] = useState(false);
   const [scriptError, setScriptError] = useState<string | null>(null);
   const [forceVectorMode, setForceVectorMode] = useState(false);
+  const [internalShowLabels, setInternalShowLabels] = useState(true);
+  const showLabels = controlledShowLabels !== undefined ? controlledShowLabels : internalShowLabels;
+  const handleToggleLabels = useCallback(() => {
+    if (onToggleLabels) {
+      onToggleLabels();
+    } else {
+      setInternalShowLabels((prev) => !prev);
+    }
+  }, [onToggleLabels]);
+  const labelMarkersRef = useRef<google.maps.Marker[]>([]);
 
   // SVG Vector mode state
   const [zoomLevel, setZoomLevel] = useState(1);
@@ -306,6 +327,64 @@ export const MapView: React.FC<MapProps> = ({
     };
   }, [useGoogleMaps, selectedIndicator, onFeatureClick, onHoverFeature]);
 
+  // Manage Place Name Text Labels on Google Maps (Levels L1 through L4)
+  useEffect(() => {
+    // Clear previous markers
+    labelMarkersRef.current.forEach((m) => m.setMap(null));
+    labelMarkersRef.current = [];
+
+    const map = mapRef.current;
+    if (!map || !useGoogleMaps || !showLabels || !geojson?.features) return;
+
+    const features: any[] = geojson.features;
+    // For smooth performance when viewing large nationwide datasets (e.g. thousands of wards),
+    // prioritize top 250 by size when unpartitioned, and all units when filtered/zoomed
+    const featuresToLabel =
+      features.length > 300
+        ? [...features]
+            .sort((a: any, b: any) => (b.properties?.area_km2 || 0) - (a.properties?.area_km2 || 0))
+            .slice(0, 250)
+        : features;
+
+    const markers: google.maps.Marker[] = [];
+    for (const f of featuresToLabel) {
+      const name = f.properties?.name;
+      if (!name) continue;
+      const centroid = computeGeometryCentroid(f.geometry);
+      if (!centroid) continue;
+
+      const lvl = f.properties?.level || selectedLevel || 1;
+      const labelClass =
+        lvl === 4
+          ? "map-text-label-xs"
+          : lvl === 3
+          ? "map-text-label-sm"
+          : "map-text-label";
+
+      const marker = new google.maps.Marker({
+        position: { lat: centroid[1], lng: centroid[0] },
+        map,
+        clickable: false,
+        icon: {
+          path: google.maps.SymbolPath.CIRCLE,
+          scale: 0,
+        },
+        label: {
+          text: name,
+          color: "#ffffff",
+          className: labelClass,
+        },
+      });
+      markers.push(marker);
+    }
+    labelMarkersRef.current = markers;
+
+    return () => {
+      markers.forEach((m) => m.setMap(null));
+      labelMarkersRef.current = [];
+    };
+  }, [geojson, useGoogleMaps, showLabels, selectedLevel]);
+
   // Compute SVG vector data bounds & paths for Vector Mode
   const geoBounds = useMemo(() => computeGeoBounds(geojson), [geojson]);
 
@@ -315,11 +394,17 @@ export const MapView: React.FC<MapProps> = ({
       const isPoint = f.geometry?.type === "Point";
       let pathData = "";
       let pointPos: [number, number] | null = null;
+      let centroidPos: [number, number] | null = null;
 
       if (isPoint) {
         pointPos = pointToSvg(f.geometry.coordinates, geoBounds, 1000, 800);
+        centroidPos = pointPos;
       } else {
         pathData = geoToSvgPath(f.geometry, geoBounds, 1000, 800);
+        const centroid = computeGeometryCentroid(f.geometry);
+        if (centroid) {
+          centroidPos = pointToSvg(centroid, geoBounds, 1000, 800);
+        }
       }
 
       const val = f.properties[selectedIndicator.id];
@@ -334,6 +419,7 @@ export const MapView: React.FC<MapProps> = ({
         isPoint,
         pathData,
         pointPos,
+        centroidPos,
       };
     });
   }, [geojson, geoBounds, selectedIndicator, breaks, paletteKey]);
@@ -491,6 +577,47 @@ export const MapView: React.FC<MapProps> = ({
                 />
               );
             })}
+
+            {/* Authentic Administrative Place Name Labels (Levels L1 through L4) */}
+            {showLabels && (
+              <g className="map-labels-layer pointer-events-none select-none">
+                {svgPaths.map((item: SvgPathItem) => {
+                  const pos = item.isPoint ? item.pointPos : item.centroidPos;
+                  if (!pos || !item.name) return null;
+                  const [cx, cy] = pos;
+                  const lvl = item.properties?.level || selectedLevel || 1;
+                  const fontSize =
+                    lvl === 1
+                      ? Math.max(9, 13 / zoomLevel)
+                      : lvl === 2
+                      ? Math.max(8, 11 / zoomLevel)
+                      : lvl === 3
+                      ? Math.max(7, 9.5 / zoomLevel)
+                      : Math.max(6, 8.5 / zoomLevel);
+                  const offsetY = item.isPoint ? -(7 / zoomLevel) : 0;
+                  return (
+                    <text
+                      key={`lbl-${item.id}`}
+                      x={cx}
+                      y={cy + offsetY}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fill="#ffffff"
+                      stroke="#0d1117"
+                      strokeWidth={lvl <= 2 ? 3 / zoomLevel : 2.5 / zoomLevel}
+                      paintOrder="stroke"
+                      style={{
+                        fontSize: `${fontSize}px`,
+                        fontWeight: lvl <= 2 ? 700 : 600,
+                        letterSpacing: "0.02em",
+                      }}
+                    >
+                      {item.name}
+                    </text>
+                  );
+                })}
+              </g>
+            )}
           </svg>
 
           {/* On-screen Zoom & Pan Controls for Vector Mode */}
@@ -519,12 +646,85 @@ export const MapView: React.FC<MapProps> = ({
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
+            <div className="h-px bg-[#d0d7de] dark:bg-[#30363d] my-0.5" />
+            <button
+              onClick={handleToggleLabels}
+              className={`p-1.5 rounded-md transition-colors ${
+                showLabels
+                  ? "text-[#1a7f37] dark:text-[#3fb950] bg-[#3fb950]/10 hover:bg-[#3fb950]/20"
+                  : "text-[#656d76] dark:text-[#8b949e] hover:bg-[#f6f8fa] dark:hover:bg-[#21262d]"
+              }`}
+              title={showLabels ? "Hide Place Labels" : "Show Place Labels"}
+            >
+              {showLabels ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+            </button>
           </div>
         </div>
       )}
 
-      {/* Top Status Notification Banner */}
-      <div className="absolute top-3 right-14 z-10 hidden sm:flex items-center gap-2">
+      {/* Administrative Level Indicator & Labels Toggle Badge */}
+      <div className="absolute top-14 left-3 z-10 flex items-center gap-1.5 flex-wrap pointer-events-auto">
+        <div className="flex items-center gap-1.5 bg-[#161b22]/90 backdrop-blur-md px-2.5 py-1 rounded-md border border-[#30363d] shadow-sm text-xs">
+          <Tag className="w-3.5 h-3.5 text-[#2f81f7]" />
+          <span className="font-semibold text-[#f0f6fc]">
+            {`L${selectedLevel || 1}: ${levelName || (selectedLevel === 1 ? "First Admin Level" : `Level ${selectedLevel}`)}`}
+          </span>
+          {geojson?.features && (
+            <span className="text-[10px] text-[#848d97] font-mono">
+              ({geojson.features.length} {selectedLevel === 4 ? "settlements" : "units"})
+            </span>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={handleToggleLabels}
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors shadow-sm cursor-pointer ${
+            showLabels
+              ? "bg-[#21262d]/95 hover:bg-[#30363d] text-[#e6edf3] border-[#30363d]"
+              : "bg-[#161b22]/90 hover:bg-[#21262d] text-[#848d97] border-[#21262d]"
+          }`}
+          title={showLabels ? "Click to Hide Place Labels" : "Click to Show Place Labels"}
+        >
+          {showLabels ? (
+            <>
+              <Eye className="w-3.5 h-3.5 text-[#3fb950]" />
+              <span>Labels ON</span>
+            </>
+          ) : (
+            <>
+              <EyeOff className="w-3.5 h-3.5 text-[#848d97]" />
+              <span>Labels OFF</span>
+            </>
+          )}
+        </button>
+      </div>
+
+      {/* Top Status & Controls Banner */}
+      <div className="absolute top-3 right-14 z-10 flex items-center gap-2">
+        {/* Dedicated Quick Toggle for Labels */}
+        <button
+          type="button"
+          onClick={handleToggleLabels}
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md shadow-xs border text-xs font-semibold transition-all cursor-pointer ${
+            showLabels
+              ? "bg-white/95 dark:bg-[#161b22]/95 border-[#0969da] dark:border-[#2f81f7] text-[#0969da] dark:text-[#2f81f7] hover:bg-[#ddf4ff] dark:hover:bg-[#1f6feb26]"
+              : "bg-white/80 dark:bg-[#161b22]/80 border-[#d0d7de] dark:border-[#30363d] text-[#656d76] dark:text-[#8b949e] hover:bg-[#f6f8fa] dark:hover:bg-[#21262d]"
+          }`}
+          title={showLabels ? "Click to Hide Place Labels (L1–L4)" : "Click to Show Place Labels (L1–L4)"}
+        >
+          {showLabels ? (
+            <>
+              <Eye className="w-3.5 h-3.5 text-[#1a7f37] dark:text-[#3fb950]" />
+              <span>Labels: ON</span>
+            </>
+          ) : (
+            <>
+              <EyeOff className="w-3.5 h-3.5 text-[#656d76] dark:text-[#8b949e]" />
+              <span>Labels: OFF</span>
+            </>
+          )}
+        </button>
         {scriptError ? (
           <div className="flex items-center gap-1.5 bg-[#ffebe9] dark:bg-[#f8514926] px-2.5 py-1 rounded-md shadow-xs border border-[#ff8182] dark:border-[#da3633] text-xs text-[#cf222e] dark:text-[#f85149]">
             <Info className="w-3.5 h-3.5 flex-shrink-0" />
