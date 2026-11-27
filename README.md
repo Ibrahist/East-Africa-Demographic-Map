@@ -2,6 +2,17 @@
 
 An interactive, high-performance choropleth web mapping application visualizing administrative hierarchies and public census demographics across East Africa (**Kenya**, **Tanzania**, **Uganda**, **Rwanda**, and **Burundi**), built with **Next.js**, **TypeScript**, and the **Google Maps JavaScript API** Data layer.
 
+[![Live Demo](https://img.shields.io/badge/Live_Demo-ea--demo--map.netlify.app-2f81f7?style=for-the-badge&logo=netlify)](https://ea-demo-map.netlify.app/)
+
+🌐 **Live Web Application:** [https://ea-demo-map.netlify.app/](https://ea-demo-map.netlify.app/)
+
+> [!IMPORTANT]
+> **Google Maps JavaScript API Key Notice:**  
+> To render the **Google Maps Canvas** (including Satellite, Hybrid, and dark/light styled base maps), you must provide your own **Google Maps JavaScript API Key**:
+> * **On the Live Site:** Click the **"Set Maps Key"** button (key icon) in the top-right header and paste your key. Your key is stored securely in your browser session only.
+> * **For Local Development:** Add `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=YOUR_KEY` to your `.env.local` file.  
+> *Note:* If no API key is provided, the platform automatically runs in **Interactive Vector Mode**, which renders all spatial choropleth polygons and settlement points with full pan/zoom functionality right out of the box without requiring any API key.
+
 > [!WARNING]
 > **Data Usage Notice & Owner Permissions:**  
 > If you want to use this data by any means, you should contact the owners of the original data (the respective national statistics bureaus: **KNBS**, **NBS Tanzania / OCGS**, **UBOS**, **NISR**, **ISTEEBU**, and **The DHS Program**). This platform visualizes public statistical records for informational, research, and educational purposes only; commercial reuse, redistribution, or derivation must comply with each original data custodian's licensing and authorization policies.
@@ -10,8 +21,15 @@ An interactive, high-performance choropleth web mapping application visualizing 
 
 ## 1. Features & Architecture
 
+* **Interactive Place Name Labels & Show/Hide Toggle (Levels L1 to L4):**
+  * Displays crisp, high-contrast cartographic text labels positioned at accurate geometric centroids for administrative boundaries and settlements across Level 1 (Counties/Regions/Districts/Provinces), Level 2 (Sub-counties/Districts/Counties/Communes), Level 3 (Wards/Sectors/Collines), and Level 4 (Settlements/Points/Cells).
+  * **Turn ON/OFF Labels Instantly:** You can easily show or hide labels at any time using:
+    * **Map Viewport Top Bar:** 1-click `Labels: ON` / `Labels: OFF` quick toggle button in the top navigation bar.
+    * **On-Map Level Badge:** Interactive toggle switch right beside the administrative hierarchy level indicator (e.g. `L1: County / Region`).
+    * **Sidebar Layer Controls:** Dedicated `Place Name Labels: L1–L4` toggle under Section 4 ("Map & Layer Controls").
+    * **Vector Mode Toolbar:** Floating tag/eye toggle button in the on-screen zoom toolbar.
 * **Dual Rendering Engine:**
-  * **Engine 1 (Google Maps JS API):** Renders high-performance vector polygons on Google Maps Roadmap, Dark, or Satellite hybrid imagery via the Data layer (`map.data.addGeoJson` / `map.data.setStyle`).
+  * **Engine 1 (Google Maps JS API):** Renders high-performance vector polygons on Google Maps Roadmap, Dark, or Satellite hybrid imagery via the Data layer (`map.data.addGeoJson` / `map.data.setStyle`). Requires a Google Maps JavaScript API key.
   * **Engine 2 (Instant SVG Vector Choropleth):** True conformal equirectangular projection with cosine latitude compensation that works right out of the box with zero setup or API key requirement. Includes drag pan, scroll wheel zoom, and view reset.
 * **GitHub Dark Primer Design System:**
   * Clean, authentic GitHub Dark interface styled with Primer design tokens (`#0d1117` canvas, `#161b22` panels, `#30363d` borders, and `#2f81f7` blue accents), badges, cards, buttons, and custom scrollbars.
