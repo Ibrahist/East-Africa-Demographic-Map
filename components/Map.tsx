@@ -86,7 +86,7 @@ export const MapView: React.FC<MapProps> = ({
   const [mapLoaded, setMapLoaded] = useState(false);
   const [scriptError, setScriptError] = useState<string | null>(null);
   const [forceVectorMode, setForceVectorMode] = useState(false);
-  const [internalShowLabels, setInternalShowLabels] = useState(true);
+  const [internalShowLabels, setInternalShowLabels] = useState(false);
   const showLabels = controlledShowLabels !== undefined ? controlledShowLabels : internalShowLabels;
   const handleToggleLabels = useCallback(() => {
     if (onToggleLabels) {

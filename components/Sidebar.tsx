@@ -75,7 +75,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isExportingPNG,
   isOpen,
   onToggleOpen,
-  showLabels = true,
+  showLabels = false,
   onToggleLabels,
 }) => {
   const currentCountryConfig = COUNTRIES[selectedCountry];

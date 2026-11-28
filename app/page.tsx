@@ -30,7 +30,7 @@ export default function HomePage() {
   const [scaleMode, setScaleMode] = useState<"shared" | "per-country">("shared");
   const [opacity, setOpacity] = useState<number>(0.75);
   const [baseMapStyle, setBaseMapStyle] = useState<"light" | "dark" | "satellite">("satellite");
-  const [showLabels, setShowLabels] = useState<boolean>(true);
+  const [showLabels, setShowLabels] = useState<boolean>(false);
 
   // Ensure Dark Mode is permanently active on mount
   useEffect(() => {
