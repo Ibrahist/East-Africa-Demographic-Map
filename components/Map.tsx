@@ -49,6 +49,31 @@ const DARK_MAP_STYLE: google.maps.MapTypeStyle[] = [
   { featureType: "road", elementType: "geometry", stylers: [{ color: "#161b22" }] }
 ];
 
+const NO_LABELS_STYLE: google.maps.MapTypeStyle[] = [
+  { featureType: "all", elementType: "labels", stylers: [{ visibility: "off" }] }
+];
+
+const getMapStyles = (
+  style: "light" | "dark" | "satellite",
+  labels: boolean
+): google.maps.MapTypeStyle[] | undefined => {
+  if (style === "satellite") {
+    return labels ? undefined : NO_LABELS_STYLE;
+  }
+  if (style === "dark") {
+    return labels ? DARK_MAP_STYLE : [...DARK_MAP_STYLE, ...NO_LABELS_STYLE];
+  }
+  return labels ? LIGHT_MAP_STYLE : [...LIGHT_MAP_STYLE, ...NO_LABELS_STYLE];
+};
+
+const getMapTypeId = (style: "light" | "dark" | "satellite", labels: boolean): string => {
+  if (style === "satellite") {
+    // "satellite" has no labels; "hybrid" includes Google's built-in labels
+    return labels ? "hybrid" : "satellite";
+  }
+  return "roadmap";
+};
+
 interface SvgPathItem {
   id: string;
   name: string;
@@ -148,8 +173,8 @@ export const MapView: React.FC<MapProps> = ({
         const map = new google.maps.Map(mapContainerRef.current, {
           center: mapCenter,
           zoom: mapZoom,
-          mapTypeId: baseMapStyle === "satellite" ? "hybrid" : "roadmap",
-          styles: baseMapStyle === "dark" ? DARK_MAP_STYLE : baseMapStyle === "light" ? LIGHT_MAP_STYLE : undefined,
+          mapTypeId: getMapTypeId(baseMapStyle, showLabels),
+          styles: getMapStyles(baseMapStyle, showLabels),
           disableDefaultUI: false,
           zoomControl: true,
           streetViewControl: false,
@@ -162,23 +187,16 @@ export const MapView: React.FC<MapProps> = ({
       console.error("Map initialization error:", e);
       setScriptError("Google Maps initialization failed.");
     }
-  }, [useGoogleMaps, mapLoaded, mapCenter, mapZoom, baseMapStyle]);
+  }, [useGoogleMaps, mapLoaded, mapCenter, mapZoom, baseMapStyle, showLabels]);
 
-  // Update Base Map Style
+  // Update Base Map Style and Labels Visibility
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !useGoogleMaps) return;
-    if (baseMapStyle === "satellite") {
-      map.setMapTypeId("hybrid");
-      map.setOptions({ styles: undefined });
-    } else if (baseMapStyle === "dark") {
-      map.setMapTypeId("roadmap");
-      map.setOptions({ styles: DARK_MAP_STYLE });
-    } else {
-      map.setMapTypeId("roadmap");
-      map.setOptions({ styles: LIGHT_MAP_STYLE });
-    }
-  }, [baseMapStyle, useGoogleMaps]);
+
+    map.setMapTypeId(getMapTypeId(baseMapStyle, showLabels));
+    map.setOptions({ styles: getMapStyles(baseMapStyle, showLabels) });
+  }, [baseMapStyle, showLabels, useGoogleMaps]);
 
   // Load GeoJSON into Data Layer
   useEffect(() => {
